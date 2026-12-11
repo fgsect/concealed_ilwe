@@ -12,7 +12,7 @@ def keygen(length = 256, eta = 2):
 	return beta
 
 
-def generate_e(n, tau, q, beta, A, filterthresh):
+def generate_e(n, tau, q, beta, A, filterthresh, eta=2):
 	'''
 	not necessarrily efficient method to sample the errors depend on everything
 	n: number of samples to generate
@@ -21,21 +21,22 @@ def generate_e(n, tau, q, beta, A, filterthresh):
 	beta: the correct secret key (Dilithium: s)
 	A: The data matrix (Dilithium: C)
 	filtherthresh: The maximum value of the output (Dilithium: z). Should be set to 2*sqrt(2*tau)
+	eta: eta of Dilithium
 
 	returns an error vector (Dilithum: y)
 	
 	'''
 	#design choice: We reject cs>tau because it is unlikely to observe them and would introduce a larger error.
-	e = np.zeros(n)
+	error_size = 2 * eta * tau
+	e = np.zeros(n, dtype=int)
 	for i in range(n):
 		if np.random.rand() < q:
 			# rejection sampling
 			while True:
-				e_i = np.random.uniform(-4*tau, 4*tau)
+				e_i = np.random.randint(-error_size, error_size + 1)
 				b_i = A[i] @ beta + e_i
 				if np.abs(b_i) <= filterthresh:
-					# e_i as integer
-					e[i] = int(e_i)
+					e[i] = e_i
 					break
 	return e
 
@@ -73,7 +74,7 @@ def generate_sample(n, tau, q, beta = None, dim = 256, eta = 2, filterthresh = 3
 	A = generate_A(n, p, tau)
 	if beta is None:
 		beta = keygen(length = dim, eta = eta)
-	e = generate_e(n, tau, q, beta, A, filterthresh)
+	e = generate_e(n, tau, q, beta, A, filterthresh, eta=eta)
 	b = A @ beta + e
 
 	#reject if b > filterthresh, keep promised length
@@ -92,6 +93,6 @@ def generate_sample(n, tau, q, beta = None, dim = 256, eta = 2, filterthresh = 3
 		#concat with next loop check if valid equations
 		A = np.vstack([A,A_prime])
 		b = np.concatenate([b, b_prime])
-		e = np.concatenate([e, np.zeros_like(b_prime)])
+		e = np.concatenate([e, np.zeros_like(b_prime, dtype=int)])
 
 	return A,b,e,beta
